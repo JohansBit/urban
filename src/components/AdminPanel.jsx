@@ -6,39 +6,19 @@ import EditProducto from './EditProducto';
 import EditUsuario from './EditUsuario';
 import './AdminPanel.css';
 
-const USUARIOS_DEMO = [
-  {
-    id: 1,
-    rut: '12.345.678-5',
-    nombre: 'Administrador General',
-    email: 'admin@urban.cl',
-    rol: 'Administrador',
-    direccion: { calle: 'Av. Providencia 1234', comuna: 'Providencia', region: 'Metropolitana de Santiago' }
-  },
-  {
-    id: 2,
-    rut: '20.987.654-3',
-    nombre: 'Johans',
-    email: 'johans@urban.cl',
-    rol: 'Vendedor',
-    direccion: { calle: 'Gran Avenida 567', comuna: 'San Miguel', region: 'Metropolitana de Santiago' }
-  },
-  {
-    id: 3,
-    rut: '19.876.543-2',
-    nombre: 'Carlos Santana',
-    email: 'carlos.santana@duocuc.cl',
-    rol: 'Cliente',
-    direccion: { calle: 'Av. Concha y Toro 1400', comuna: 'Puente Alto', region: 'Metropolitana de Santiago' }
-  }
-];
+const API_PRODUCTOS = 'http://localhost:8081/api/productos';
+const API_USUARIOS = 'http://localhost:8081/api/usuarios';
 
-const API = '/api/productos';
+const getAuthHeaders = () => {
+  const sesion = JSON.parse(localStorage.getItem('sesionActiva') || 'null');
+  const headers = { 'Content-Type': 'application/json' };
+  if (sesion?.token) {
+    headers['Authorization'] = `Bearer ${sesion.token}`;
+  }
+  return headers;
+};
 
 export default function AdminPanel({ productos = [], onActualizarProductos, onVolverTienda }) {
-
-  const [tabActiva, setTabActiva] = useState('productos');
-
   const [usuarioActual] = useState(() => {
     try {
       const sesion = localStorage.getItem('sesionActiva');
@@ -48,106 +28,142 @@ export default function AdminPanel({ productos = [], onActualizarProductos, onVo
     }
   });
 
-  const [usuarios, setUsuarios] = useState(() => {
-    try {
-      const raw = localStorage.getItem('urban_usuarios');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) { console.error(e); }
-    return USUARIOS_DEMO;
-  });
+  const esSupervisor = usuarioActual?.rol === 'SUPERVISOR';
+  const esComercial = usuarioActual?.rol === 'COMERCIAL';
 
-  useEffect(() => {
-    if (!localStorage.getItem('urban_usuarios')) {
-      localStorage.setItem('urban_usuarios', JSON.stringify(USUARIOS_DEMO));
-    }
-  }, []);
-
-  const llamarApi = async (url, opciones) => {
-  const res = await fetch(url, opciones);
-  if (!res.ok) throw new Error(`Error ${res.status} en ${url}`);
-};
-
-const actualizarProductos = async (nuevos) => {
-  try {
-    const headers = { 'Content-Type': 'application/json' };
-    const idsNuevos = new Set(nuevos.map((p) => p.id));
-    const idsActuales = new Set(productos.map((p) => p.id));
-
-    const eliminados = productos.filter((p) => !idsNuevos.has(p.id));
-    const agregados = nuevos.filter((p) => !idsActuales.has(p.id));
-    const editados = nuevos.filter((p) => {
-      const antes = productos.find((a) => a.id === p.id);
-      return antes && JSON.stringify(antes) !== JSON.stringify(p);
-    });
-
-    for (const p of eliminados) {
-      await llamarApi(`${API}/${p.id}`, { method: 'DELETE' });
-    }
-    for (const p of agregados) {
-      const { id, ...datos } = p; // el id lo asigna el servidor
-      await llamarApi(API, { method: 'POST', headers, body: JSON.stringify(datos) });
-    }
-    for (const p of editados) {
-      await llamarApi(`${API}/${p.id}`, { method: 'PUT', headers, body: JSON.stringify(p) });
-    }
-
-    const res = await fetch(API);
-    onActualizarProductos(await res.json());
-  } catch (e) {
-    console.error(e);
-    alert('No se pudo guardar en el servidor. Revisa que el backend esté encendido.');
-  }
-};
-
-  const actualizarUsuarios = (nuevos) => {
-    setUsuarios(nuevos);
-    localStorage.setItem('urban_usuarios', JSON.stringify(nuevos));
-  };
-
+  // SUPERVISOR entra directo a Usuarios; COMERCIAL entra a Productos
+  const [tabActiva, setTabActiva] = useState(esSupervisor ? 'usuarios' : 'productos');
+  const [usuarios, setUsuarios] = useState([]);
   const [productoEnEdicion, setProductoEnEdicion] = useState(null);
   const [usuarioEnEdicion, setUsuarioEnEdicion] = useState(null);
+
+  const cargarUsuarios = async () => {
+    try {
+      const res = await fetch(API_USUARIOS, {
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setUsuarios(data);
+      }
+    } catch (error) {
+      console.error('Error al cargar usuarios desde MongoDB:', error);
+    }
+  };
+
+  useEffect(() => {
+    if (esSupervisor) {
+      cargarUsuarios();
+    }
+  }, [esSupervisor]);
+
+  const llamarApi = async (url, opciones) => {
+    const res = await fetch(url, {
+      ...opciones,
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw new Error(`Error ${res.status} en ${url}`);
+  };
+
+  const actualizarProductos = async (nuevos) => {
+    try {
+      const idsNuevos = new Set(nuevos.map((p) => p.id));
+      const idsActuales = new Set(productos.map((p) => p.id));
+
+      const eliminados = productos.filter((p) => !idsNuevos.has(p.id));
+      const agregados = nuevos.filter((p) => !idsActuales.has(p.id));
+      const editados = nuevos.filter((p) => {
+        const antes = productos.find((a) => a.id === p.id);
+        return antes && JSON.stringify(antes) !== JSON.stringify(p);
+      });
+
+      for (const p of eliminados) {
+        await llamarApi(`${API_PRODUCTOS}/${p.id}`, { method: 'DELETE' });
+      }
+      for (const p of agregados) {
+        const { id, ...datos } = p;
+        await llamarApi(API_PRODUCTOS, { method: 'POST', body: JSON.stringify(datos) });
+      }
+      for (const p of editados) {
+        await llamarApi(`${API_PRODUCTOS}/${p.id}`, { method: 'PUT', body: JSON.stringify(p) });
+      }
+
+      const res = await fetch(API_PRODUCTOS);
+      onActualizarProductos(await res.json());
+    } catch (e) {
+      console.error(e);
+      alert('No autorizado o error al guardar en el servidor. Revisa tu sesión y que el backend esté encendido.');
+    }
+  };
 
   const handleGuardarEdicionProducto = (prod, cerrar = true) => {
     setProductoEnEdicion(prod);
     if (cerrar) {
-      actualizarProductos(productos.map((p) => p.id === prod.id ? prod : p));
+      actualizarProductos(productos.map((p) => (p.id === prod.id ? prod : p)));
       setProductoEnEdicion(null);
     }
   };
 
-  const handleAbrirEdicionUsuario = (usr, index) => {
+  const handleAbrirEdicionUsuario = (usr) => {
     setUsuarioEnEdicion({
       ...usr,
-      id: usr.id ?? index,
-      _index: index,
-      rut: usr.rut || '11.111.111-1',
-      rol: usr.rol || 'Cliente',
+      rut: usr.run || usr.rut || '',
+      rol: usr.rol || 'CLIENTE',
       direccion: typeof usr.direccion === 'object' && usr.direccion !== null
         ? usr.direccion
         : { calle: usr.direccion || '', comuna: '', region: '' }
     });
   };
 
-  const handleGuardarEdicionUsuario = (usr, cerrar = true) => {
+  const handleGuardarEdicionUsuario = async (usr, cerrar = true) => {
     setUsuarioEnEdicion(usr);
     if (cerrar) {
-      const { _index, ...datosGuardar } = usr;
-      const actualizados = usuarios.map((u, i) => (u.id === usr.id || i === _index ? datosGuardar : u));
-      actualizarUsuarios(actualizados);
+      try {
+        const res = await fetch(`${API_USUARIOS}/${usr.id}/rol`, {
+          method: 'PATCH',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ rol: usr.rol })
+        });
 
-      if (usuarioActual && (usuarioActual.email === usr.email || usuarioActual.id === usr.id)) {
-        localStorage.setItem('sesionActiva', JSON.stringify({ ...usuarioActual, ...datosGuardar }));
+        if (!res.ok) {
+          alert('No autorizado o error al actualizar el rol en el servidor.');
+          return;
+        }
+
+        await cargarUsuarios();
+
+        if (usuarioActual && usuarioActual.id === usr.id) {
+          localStorage.setItem('sesionActiva', JSON.stringify({ ...usuarioActual, rol: usr.rol }));
+        }
+        setUsuarioEnEdicion(null);
+      } catch (e) {
+        console.error(e);
+        alert('Error de conexión al actualizar usuario.');
       }
-      setUsuarioEnEdicion(null);
     }
   };
 
-  const handleEliminarUsuario = (usr, index) => {
+  const handleEliminarUsuario = async (usr) => {
+    if (usuarioActual && usuarioActual.id === usr.id) {
+      alert('No puedes eliminar tu propia cuenta activa.');
+      return;
+    }
+
     if (window.confirm(`¿Deseas eliminar al usuario ${usr.nombre || usr.email}?`)) {
-      actualizarUsuarios(usuarios.filter((u, i) => (usr.id ? u.id !== usr.id : i !== index)));
+      try {
+        const res = await fetch(`${API_USUARIOS}/${usr.id}`, {
+          method: 'DELETE',
+          headers: getAuthHeaders()
+        });
+        if (res.ok) {
+          setUsuarios(usuarios.filter((u) => u.id !== usr.id));
+        } else {
+          alert('No autorizado o error al eliminar el usuario en el servidor.');
+        }
+      } catch (e) {
+        console.error(e);
+        alert('Error de conexión al eliminar usuario.');
+      }
     }
   };
 
@@ -161,29 +177,36 @@ const actualizarProductos = async (nuevos) => {
       <div className="admin-layout-grid">
         <div className="admin-main-content">
           <div className="admin-tabs d-flex gap-2 mb-4">
-            <button
-              type="button"
-              onClick={() => setTabActiva('productos')}
-              className={`admin-tab-btn ${tabActiva === 'productos' ? 'active' : ''}`}
-            >
-              <i className="bi bi-box-seam me-1"></i> Productos ({productos.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTabActiva('usuarios')}
-              className={`admin-tab-btn ${tabActiva === 'usuarios' ? 'active' : ''}`}
-            >
-              <i className="bi bi-people me-1"></i> Usuarios ({usuarios.length})
-            </button>
+            { (esSupervisor || esComercial) && (
+              <button
+                type="button"
+                onClick={() => setTabActiva('productos')}
+                className={`admin-tab-btn ${tabActiva === 'productos' ? 'active' : ''}`}
+              >
+                <i className="bi bi-box-seam me-1"></i> Productos ({productos.length})
+              </button>
+            )}
+
+            {esSupervisor && (
+              <button
+                type="button"
+                onClick={() => setTabActiva('usuarios')}
+                className={`admin-tab-btn ${tabActiva === 'usuarios' ? 'active' : ''}`}
+              >
+                <i className="bi bi-people me-1"></i> Usuarios ({usuarios.length})
+              </button>
+            )}
           </div>
 
-          {tabActiva === 'productos' ? (
+          {tabActiva === 'productos' && ( esSupervisor || esComercial) && (
             <GestionProductos
               productos={productos}
               onActualizarProductos={actualizarProductos}
               onAbrirEdicion={setProductoEnEdicion}
             />
-          ) : (
+          )}
+
+          {tabActiva === 'usuarios' && esSupervisor && (
             <GestionUsuarios
               usuarios={usuarios}
               onAbrirEdicion={handleAbrirEdicionUsuario}
@@ -214,4 +237,3 @@ const actualizarProductos = async (nuevos) => {
     </section>
   );
 }
-

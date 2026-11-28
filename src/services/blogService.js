@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8080/api/blogs";
+const API_URL = "http://localhost:8081/api/blogs";
 
 const getAuthHeaders = () => {
   const sesion = JSON.parse(localStorage.getItem("sesionActiva") || "null");
@@ -28,7 +28,7 @@ export const blogService = {
       headers: getAuthHeaders(),
       body: JSON.stringify(blog),
     });
-    if (!res.ok) throw new Error("No autorizado o error al crear");
+    if (!res.ok) throw new Error("No autorizado o error al crear el artículo");
     return res.json();
   },
 
@@ -38,7 +38,7 @@ export const blogService = {
       headers: getAuthHeaders(),
       body: JSON.stringify(blog),
     });
-    if (!res.ok) throw new Error("No autorizado o error al actualizar");
+    if (!res.ok) throw new Error("No autorizado o error al actualizar el artículo");
     return res.json();
   },
 
@@ -47,6 +47,6 @@ export const blogService = {
       method: "DELETE",
       headers: getAuthHeaders(),
     });
-    if (!res.ok) throw new Error("No autorizado o error al eliminar");
+    if (!res.ok) throw new Error("No autorizado o error al eliminar el artículo");
   },
 };

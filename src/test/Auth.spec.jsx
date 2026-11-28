@@ -118,7 +118,7 @@ describe('Componente AuthModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /regístrate aquí/i }));
 
-    // RUN inválido (dígito verificador incorrecto)
+    
     const inputRun = screen.getByPlaceholderText('12345678-K');
     fireEvent.change(inputRun, { target: { value: '11111111-1' } });
 
@@ -133,7 +133,7 @@ describe('Componente AuthModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /regístrate aquí/i }));
 
-    // RUN 19876543-K pasa la validación de módulo 11
+    
     fireEvent.change(screen.getByPlaceholderText('12345678-K'), { target: { value: '19876543-K' } });
 
     const passInputs = container.querySelectorAll('input[type="password"]');
@@ -174,7 +174,7 @@ describe('Componente AuthModal', () => {
     fireEvent.change(passInputs[0], { target: { value: 'secreta123' } });
     fireEvent.change(passInputs[1], { target: { value: 'secreta123' } });
 
-    // No se seleccionó región ni comuna
+    
     const form = container.querySelector('form');
     fireEvent.submit(form);
 

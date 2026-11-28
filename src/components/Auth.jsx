@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import './Auth.css';
 
+const API_URL = 'http://localhost:8081/api/usuarios';
+
 const REGIONES_CHILE = {
   'Metropolitana de Santiago': [
     'Santiago', 'Las Condes', 'Providencia', 'Ñuñoa', 'La Florida', 
@@ -59,7 +61,6 @@ export default function AuthModal({ visible, onClose, onLoginExitoso }) {
   const [run, setRun] = useState('');
   const [nombre, setNombre] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [rol, setRol] = useState('Cliente');
   const [region, setRegion] = useState('');
   const [comuna, setComuna] = useState('');
   const [direccion, setDireccion] = useState('');
@@ -67,8 +68,7 @@ export default function AuthModal({ visible, onClose, onLoginExitoso }) {
   if (!visible) return null;
 
   const handleRegionChange = (e) => {
-    const nuevaRegion = e.target.value;
-    setRegion(nuevaRegion);
+    setRegion(e.target.value);
     setComuna(''); 
   };
 
@@ -76,42 +76,27 @@ export default function AuthModal({ visible, onClose, onLoginExitoso }) {
     e.preventDefault();
     setError('');
 
-    const usuariosGuardados = JSON.parse(localStorage.getItem('urban_usuarios') || '[]');
-
     if (esLogin) {
-      // 1. Intentar autenticación JWT contra el backend Spring Boot
       try {
-        const response = await fetch('http://localhost:8080/api/auth/login', {
+        const response = await fetch(`${API_URL}/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password })
         });
 
-        if (response.ok) {
-          const data = await response.json();
-          // data contiene: { token, nombre, email, rol: "ADMIN" | "CLIENTE" }
-          localStorage.setItem('sesionActiva', JSON.stringify(data));
-          onLoginExitoso(data);
-          onClose();
+        const data = await response.json();
+
+        if (!response.ok) {
+          setError(data.error || 'Correo o contraseña incorrectos.');
           return;
         }
+
+        localStorage.setItem('sesionActiva', JSON.stringify(data));
+        onLoginExitoso(data);
+        onClose();
       } catch (err) {
-        console.warn('No se pudo conectar al backend para login JWT, usando respaldo local.', err);
+        setError('No se pudo conectar con el servidor.');
       }
-
-      // 2. Respaldo para usuarios registrados localmente en el navegador
-      const usuario = usuariosGuardados.find(
-        (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password
-      );
-
-      if (!usuario) {
-        setError('Correo o contraseña incorrectos.');
-        return;
-      }
-
-      localStorage.setItem('sesionActiva', JSON.stringify(usuario));
-      onLoginExitoso(usuario);
-      onClose();
     } else {
       if (!validarRut(run)) {
         setError('El RUN ingresado no es válido (Ej: 19876543-K).');
@@ -133,28 +118,11 @@ export default function AuthModal({ visible, onClose, onLoginExitoso }) {
         return;
       }
 
-      const existeEmail = usuariosGuardados.some(
-        (u) => u.email.toLowerCase() === email.toLowerCase()
-      );
-      if (existeEmail) {
-        setError('Este correo electrónico ya se encuentra registrado.');
-        return;
-      }
-
-      const existeRun = usuariosGuardados.some(
-        (u) => u.run && u.run.replace(/\./g, '').replace(/-/g, '').toUpperCase() === run.replace(/\./g, '').replace(/-/g, '').toUpperCase()
-      );
-      if (existeRun) {
-        setError('Este RUN ya se encuentra registrado.');
-        return;
-      }
-
       const nuevoUsuario = {
         run,
         nombre,
         email,
         password,
-        rol,
         direccion: {
           region,
           comuna,
@@ -162,11 +130,26 @@ export default function AuthModal({ visible, onClose, onLoginExitoso }) {
         }
       };
 
-      usuariosGuardados.push(nuevoUsuario);
-      localStorage.setItem('urban_usuarios', JSON.stringify(usuariosGuardados));
-      localStorage.setItem('sesionActiva', JSON.stringify(nuevoUsuario));
-      onLoginExitoso(nuevoUsuario);
-      onClose();
+      try {
+        const response = await fetch(`${API_URL}/registro`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(nuevoUsuario)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          setError(data.error || 'Error al registrar el usuario.');
+          return;
+        }
+
+        localStorage.setItem('sesionActiva', JSON.stringify(data));
+        onLoginExitoso(data);
+        onClose();
+      } catch (err) {
+        setError('No se pudo conectar con el servidor para registrar.');
+      }
     }
   };
 
@@ -206,29 +189,16 @@ export default function AuthModal({ visible, onClose, onLoginExitoso }) {
                   />
                 </div>
                 <div className="col-12 col-md-6">
-                  <label className="form-label small text-secondary mb-1">Tipo de Cuenta</label>
-                  <select
+                  <label className="form-label small text-secondary mb-1">Nombre Completo</label>
+                  <input
+                    type="text"
                     className="modal-input"
-                    value={rol}
-                    onChange={(e) => setRol(e.target.value)}
-                  >
-                    <option value="Cliente">Cliente</option>
-                    <option value="Vendedor">Vendedor</option>
-                    <option value="Administrador">Administrador</option>
-                  </select>
+                    value={nombre}
+                    onChange={(e) => setNombre(e.target.value)}
+                    placeholder="Ej: Johans"
+                    required
+                  />
                 </div>
-              </div>
-
-              <div className="mb-2">
-                <label className="form-label small text-secondary mb-1">Nombre Completo</label>
-                <input
-                  type="text"
-                  className="modal-input"
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Ej: Johans"
-                  required
-                />
               </div>
 
               <div className="row g-2 mb-2">

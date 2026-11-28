@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Routes, Route, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import Nosotros from './components/Nosotros';
@@ -19,7 +19,6 @@ import './App.css';
 export default function App() {
   const navigate = useNavigate();
 
-  // Desestructuramos todo el estado y funciones desde useCarrito
   const { 
     carrito,
     mostrarCarrito, 
@@ -40,24 +39,25 @@ export default function App() {
   });
 
   const [mostrarAuth, setMostrarAuth] = useState(false);
+  const [productos, setProductos] = useState([]);
 
-    const [productos, setProductos] = useState([]);
-
-      useEffect(() => {
-        fetch('/api/productos')
-          .then((res) => {
-            if (!res.ok) throw new Error('Error al cargar productos: ' + res.status);
-            return res.json();
-          })
-          .then((data) => setProductos(data))
-          .catch((err) => console.error(err));
-      }, []);
+  useEffect(() => {
+    fetch('http://localhost:8081/api/productos')
+      .then((res) => {
+        if (!res.ok) throw new Error('Error al cargar productos: ' + res.status);
+        return res.json();
+      })
+      .then((data) => setProductos(data))
+      .catch((err) => console.error(err));
+  }, []);
 
   const handleCerrarSesion = () => {
     localStorage.removeItem('sesionActiva');
     setUsuario(null);
     navigate('/');
   };
+
+  const puedeEntrarAdmin = usuario && (usuario.rol === 'SUPERVISOR' || usuario.rol === 'COMERCIAL');
 
   return (
     <div className="bg-dark text-white min-vh-100 d-flex flex-column">
@@ -95,7 +95,6 @@ export default function App() {
           <Route path="/blogs/cultura-pop" element={<BlogCulturaPop usuarioActivo={usuario} />} />
           <Route path="/contacto" element={<Contacto />} />
 
-          {/* Se pasan las props necesarias al componente Carrito */}
           <Route path="/carrito" element={
             <Carrito 
               items={carrito} 
@@ -106,11 +105,15 @@ export default function App() {
           } />
           
           <Route path="/admin" element={
-            <AdminPanel 
-              productos={productos}
-              onActualizarProductos={setProductos}
-              onVolverTienda={() => navigate('/')}
-            />
+            puedeEntrarAdmin ? (
+              <AdminPanel 
+                productos={productos}
+                onActualizarProductos={setProductos}
+                onVolverTienda={() => navigate('/')}
+              />
+            ) : (
+              <Navigate to="/" replace />
+            )
           } />
 
           <Route path="*" element={<h1 className="container py-5 text-center">Página no encontrada</h1>} />

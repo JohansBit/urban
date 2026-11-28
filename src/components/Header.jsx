@@ -65,7 +65,7 @@ export default function Header({
                                     <strong>CONTACTO</strong>
                                 </NavLink>
                             </li>
-                            {usuarioActivo && (usuarioActivo.rol === 'Administrador' || usuarioActivo.rol === 'Vendedor') && (
+                            {usuarioActivo && (usuarioActivo.rol === 'SUPERVISOR' || usuarioActivo.rol === 'COMERCIAL') && (
                                 <li className="nav-item">
                                     <NavLink to="/admin" className="nav-link text-warning p-0 border-0">
                                         <strong>ADMIN-PANEL</strong>
@@ -102,20 +102,20 @@ export default function Header({
                                 )}
                             </li>
                             <li className="nav-item">
-    <Link
-        to="/carrito"
-        className="cart-btn-link position-relative bg-transparent border-0 text-white"
-        aria-label="Carrito"
-        title="Carrito de Compras"
-    >
-        <i className="bi bi-cart fs-2"></i>
-        {cantidadCarrito > 0 && (
-            <span className={`badge-cart ${animando ? 'badge-cart-animate' : ''}`}>
-                {cantidadCarrito}
-            </span>
-        )}
-    </Link>
-</li>
+                                <Link
+                                    to="/carrito"
+                                    className="cart-btn-link position-relative bg-transparent border-0 text-white"
+                                    aria-label="Carrito"
+                                    title="Carrito de Compras"
+                                >
+                                    <i className="bi bi-cart fs-2"></i>
+                                    {cantidadCarrito > 0 && (
+                                        <span className={`badge-cart ${animando ? 'badge-cart-animate' : ''}`}>
+                                            {cantidadCarrito}
+                                        </span>
+                                    )}
+                                </Link>
+                            </li>
                         </ul>
                     </div>
                 </div>

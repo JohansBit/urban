@@ -24,7 +24,7 @@ export default function BlogTallas({ usuarioActivo }) {
   });
   const [editando, setEditando] = useState(false);
 
-  const esAdmin = usuarioActivo?.rol === 'ADMIN';
+  const esAdmin = usuarioActivo?.rol === 'SUPERVISOR' || usuarioActivo?.rol === 'COMERCIAL';
 
   useEffect(() => {
     blogService
@@ -65,7 +65,7 @@ export default function BlogTallas({ usuarioActivo }) {
             className="btn btn-sm btn-outline-warning"
             onClick={() => setEditando(!editando)}
           >
-            {editando ? 'Cancelar edición' : 'Editar Artículo (ADMIN)'}
+            {editando ? 'Cancelar edición' : `Editar Artículo (${usuarioActivo.rol})`}
           </button>
         )}
       </div>
