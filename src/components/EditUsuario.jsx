@@ -56,12 +56,12 @@ export default function EditUsuario({ usuario, onClose, onGuardar }) {
             <label className="form-label small text-secondary mb-1">Rol de Usuario</label>
             <select
               className="modal-input"
-              value={usuario.rol || 'Cliente'}
+              value={usuario.rol || 'CLIENTE'}
               onChange={(e) => onGuardar({ ...usuario, rol: e.target.value }, false)}
             >
-              <option value="Cliente">Cliente</option>
-              <option value="Vendedor">Vendedor</option>
-              <option value="Administrador">Administrador</option>
+              <option value="CLIENTE">Cliente</option>
+              <option value="COMERCIAL">Comercial</option>
+              <option value="SUPERVISOR">Supervisor</option>
             </select>
           </div>
 
